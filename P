@@ -1,0 +1,206 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local localPlayer = Players.LocalPlayer
+
+-- 1. สร้างหน้าจอหลัก
+local sg = Instance.new("ScreenGui", localPlayer:WaitForChild("PlayerGui"))
+sg.ResetOnSpawn = false
+
+-- 🔳 กรอบหลักแนวตั้งสี่เหลี่ยมทึบหนา
+local main = Instance.new("Frame", sg)
+main.Size = UDim2.new(0, 240, 0, 250)
+main.Position = UDim2.new(0.5, -120, 0.3, 0)
+main.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+main.BorderSizePixel = 0
+main.Active = true
+
+-- 🌈 [ระบบขอบสีรุ้งตอนเปิด] (Rainbow Border for Main Frame)
+local mainStroke = Instance.new("UIStroke", main)
+mainStroke.Thickness = 2.5
+mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+-- 🔲 ส่วนบน: กล่องสำหรับวางสคริปต์
+local box = Instance.new("TextBox", main)
+box.Size = UDim2.new(1, -20, 0, 90)
+box.Position = UDim2.new(0, 10, 0, 10)
+box.Text = "วางสคริปต์"
+box.BackgroundColor3 = Color3.fromRGB(14, 14, 16)
+box.TextColor3 = Color3.fromRGB(0, 210, 255)
+box.MultiLine = true
+box.ClearTextOnFocus = true
+box.BorderSizePixel = 0
+box.Font = Enum.Font.Code
+box.TextSize = 11
+box.TextXAlignment = Enum.TextXAlignment.Left
+box.TextYAlignment = Enum.TextYAlignment.Top
+
+-- 📂 ส่วนล่าง: ตารางปุ่มควบคุมแบบ 2 แถวคู่
+local buttonGrid = Instance.new("Frame", main)
+buttonGrid.Size = UDim2.new(1, -20, 0, 130)
+buttonGrid.Position = UDim2.new(0, 10, 0, 110)
+buttonGrid.BackgroundTransparency = 1
+
+local gridLayout = Instance.new("UIGridLayout", buttonGrid)
+gridLayout.CellSize = UDim2.new(0, 108, 0, 32)
+gridLayout.CellPadding = UDim2.new(0, 4, 0, 6)
+gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- 🔘 [ปุ่มวงกลมตอนพับ] ชื่ออ็อบเจกต์ P และตัวหนังสือด้านใน P
+local circle = Instance.new("Frame", sg)
+circle.Name = "P"
+circle.Size = UDim2.new(0, 50, 0, 50)
+circle.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
+circle.Visible = false
+circle.BorderSizePixel = 0
+circle.Active = true
+Instance.new("UICorner", circle).CornerRadius = UDim.new(1, 0)
+
+-- 🌈 [ระบบขอบสีรุ้งตอนย่อ] (Rainbow Border for Mini Circle)
+local circleStroke = Instance.new("UIStroke", circle)
+circleStroke.Thickness = 2.5
+circleStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+local expBtn = Instance.new("TextButton", circle)
+expBtn.Size = UDim2.new(1, 0, 1, 0)
+expBtn.Text = "P"
+expBtn.TextSize = 22
+expBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+expBtn.Font = Enum.Font.SourceSansBold
+expBtn.BackgroundTransparency = 1
+
+local runCount, isAuto = 0, false
+
+-- ============================================================================
+-- ⚡ แกนระบบตัวรัน DATA
+-- ============================================================================
+local function executeDataSystem()
+	local codeText = box.Text
+	if codeText == "" or codeText == "วางสคริปต์" then return end
+	runCount = runCount + 1
+	
+	if loadstring then
+		local compiled = loadstring(codeText)
+		if compiled then task.spawn(compiled) end
+	else
+		local lowerText = string.lower(codeText)
+		local leaderstats = localPlayer:FindFirstChild("leaderstats")
+		if leaderstats then
+			local dataValue = leaderstats:FindFirstChild("Points") or leaderstats:FindFirstChild("Cash") or leaderstats:FindFirstChildOfClass("IntValue")
+			if dataValue then
+				if string.match(lowerText, "add") or string.match(lowerText, "+") then
+					local amount = string.match(lowerText, "%((%d+)%)") or string.match(lowerText, "(%d+)") or "1"
+					dataValue.Value = dataValue.Value + tonumber(amount)
+				elseif string.match(lowerText, "set") or string.match(lowerText, "=") then
+					local amount = string.match(lowerText, "%((%d+)%)") or string.match(lowerText, "(%d+)") or "0"
+					dataValue.Value = tonumber(amount)
+				else
+					dataValue.Value = dataValue.Value + 1
+				end
+			end
+		end
+		local remote = ReplicatedStorage:FindFirstChild("AddPointEvent") or ReplicatedStorage:FindFirstChildOfClass("RemoteEvent")
+		if remote then remote:FireServer() end
+	end
+end
+
+-- ============================================================================
+-- 🔘 สร้างปุ่มฟังก์ชันควบคุม
+-- ============================================================================
+local function makeGridButton(txt, isDanger, order, click)
+	local b = Instance.new("TextButton", buttonGrid)
+	b.Text = txt
+	b.LayoutOrder = order
+	b.BackgroundColor3 = isDanger and Color3.fromRGB(140, 40, 40) or Color3.fromRGB(45, 45, 55)
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.Font = Enum.Font.SourceSansBold
+	b.TextSize = 11
+	b.BorderSizePixel = 0
+	b.MouseButton1Click:Connect(click)
+	return b
+end
+
+makeGridButton("▶️ รัน 1 ครั้ง", false, 1, executeDataSystem)
+makeGridButton("⏩ รัน 10X", false, 2, function()
+	task.spawn(function() for i=1,10 do executeDataSystem() task.wait(0.05) end end)
+end)
+makeGridButton("💥 รัน 100X", false, 3, function()
+	task.spawn(function() for i=1,100 do executeDataSystem() task.wait(0.01) end end)
+end)
+
+local autoBtn
+autoBtn = makeGridButton("🤖 ออโต้: ปิด", false, 4, function()
+	isAuto = not isAuto
+	autoBtn.Text = isAuto and "🟢 เปิดใช้งาน" or "🤖 ออโต้: ปิด"
+	autoBtn.BackgroundColor3 = isAuto and Color3.fromRGB(34, 139, 34) or Color3.fromRGB(45, 45, 55)
+	task.spawn(function() while isAuto do executeDataSystem() task.wait(0.4) end end)
+end)
+
+makeGridButton("🗑️ ลบข้อมูล", true, 5, function()
+	runCount, isAuto, box.Text, autoBtn.Text = 0, false, "", "🤖 ออโต้: ปิด"
+	autoBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+end)
+
+-- ปุ่มพับหน้าจอ
+local foldBtn = makeGridButton("➖ พับหน้าจอ", false, 6, function()
+	local centerOffsetX = main.Position.X.Offset + (main.Size.X.Offset / 2) - 25
+	local centerOffsetY = main.Position.Y.Offset + (main.Size.Y.Offset / 2) - 25
+	circle.Position = UDim2.new(main.Position.X.Scale, centerOffsetX, main.Position.Y.Scale, centerOffsetY)
+	
+	main.Visible = false
+	circle.Visible = true
+end)
+
+expBtn.MouseButton1Click:Connect(function()
+	local mainOffsetX = circle.Position.X.Offset + 25 - (main.Size.X.Offset / 2)
+	local mainOffsetY = circle.Position.Y.Offset + 25 - (main.Size.Y.Offset / 2)
+	main.Position = UDim2.new(circle.Position.X.Scale, mainOffsetX, circle.Position.Y.Scale, mainOffsetY)
+	
+	circle.Visible = false
+	main.Visible = true
+end)
+
+-- ============================================================================
+-- 🖱️ ระบบลากย้ายตำแหน่งความไวสูง ดักเมาส์ตรง (Bypass Drag)
+-- ============================================================================
+local function applyBypassDrag(targetFrame, dragArea)
+	local dragToggle = nil
+	local dragStart = nil
+	local startPos = nil
+
+	dragArea.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragToggle = true
+			dragStart = input.Position
+			startPos = targetFrame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then dragToggle = false end
+			end)
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) and dragToggle then
+			local delta = input.Position - dragStart
+			targetFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+end
+
+applyBypassDrag(main, main)
+applyBypassDrag(circle, expBtn)
+
+-- ============================================================================
+-- 🌈 [แกนระบบสีรุ้งวิ่งรอบกรอบ]: ประมวลผลเปลี่ยนเฉดสีวนลูปอัตโนมัติ (RGB Animation)
+-- ============================================================================
+RunService.RenderStepped:Connect(function()
+	-- คำนวณค่าสีด้วยฟังก์ชันคณิตศาสตร์ผ่านแกนเวลา เพื่อให้สีรุ้งหมุนวนอย่างนุ่มนวล
+	local gameTime = os.clock()
+	local speedMultiplier = 0.5 -- ความเร็วการเปลี่ยนสีรุ้ง (ปรับเพิ่มถ้าอยากให้สีวิ่งไวขึ้น)
+	local rainbowColor = Color3.fromHSV((gameTime * speedMultiplier) % 1, 0.9, 1)
+	
+	-- อัปเดตสีรุ้งเข้าสู่ขอบทั้งสองหน้าจอพร้อมกันจริง
+	mainStroke.Color = rainbowColor
+	circleStroke.Color = rainbowColor
+end)
